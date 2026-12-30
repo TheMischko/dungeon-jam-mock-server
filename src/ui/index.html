@@ -1,0 +1,536 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Dungeon Jam — Mock Discord Control</title>
+    <style>
+      :root {
+        --bg: #111318;
+        --panel: #191d24;
+        --panel-2: #212630;
+        --border: #2c3340;
+        --text: #e6e9ef;
+        --muted: #9aa4b2;
+        --accent: #6c8cff;
+        --green: #3ecf8e;
+        --yellow: #f5b942;
+        --red: #f26161;
+        --font: system-ui, -apple-system, 'Segoe UI', sans-serif;
+        --mono: ui-monospace, 'Cascadia Code', Consolas, monospace;
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        font-family: var(--font);
+        font-size: 13px;
+        background: var(--bg);
+        color: var(--text);
+        line-height: 1.4;
+      }
+      header {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        align-items: center;
+        justify-content: space-between;
+        padding: 10px 14px;
+        background: var(--panel);
+        border-bottom: 1px solid var(--border);
+      }
+      .title { font-weight: 600; font-size: 14px; display: flex; align-items: center; gap: 8px; }
+      .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--red); display: inline-block; }
+      .dot.ok { background: var(--green); }
+      .urls { font-family: var(--mono); font-size: 11px; color: var(--muted); display: flex; flex-wrap: wrap; gap: 8px; }
+      .urls code { background: var(--panel-2); border: 1px solid var(--border); padding: 2px 6px; border-radius: 4px; cursor: pointer; color: var(--text); }
+      .urls code:hover { border-color: var(--accent); }
+      main {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(330px, 1fr));
+        gap: 10px;
+        padding: 10px;
+      }
+      section {
+        background: var(--panel);
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        padding: 10px;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        min-width: 0;
+      }
+      section.wide { grid-column: 1 / -1; }
+      h2 {
+        margin: 0;
+        font-size: 12px;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        color: var(--muted);
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+      }
+      .hint {
+        margin: -4px 0 0 0;
+        font-size: 11px;
+        color: var(--muted);
+      }
+      .row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+      button {
+        background: var(--panel-2);
+        color: var(--text);
+        border: 1px solid var(--border);
+        border-radius: 5px;
+        padding: 4px 8px;
+        font-size: 12px;
+        cursor: pointer;
+      }
+      button:hover { border-color: var(--accent); }
+      button.danger { border-color: #6b2c2c; color: #ff9c9c; }
+      button.danger:hover { background: #3b1c1c; border-color: var(--red); }
+      button.warn { border-color: #6b5224; color: #ffd479; }
+      button.primary { border-color: #3f57a8; color: #bfd0ff; }
+      button.active { background: #263566; border-color: var(--accent); color: #fff; }
+      button.tiny { padding: 1px 6px; font-size: 11px; }
+      input {
+        background: var(--panel-2);
+        color: var(--text);
+        border: 1px solid var(--border);
+        border-radius: 5px;
+        padding: 4px 6px;
+        font-size: 12px;
+      }
+      .card {
+        background: var(--panel-2);
+        border: 1px solid var(--border);
+        border-radius: 6px;
+        padding: 8px;
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+      }
+      .card.live-voice {
+        border-color: #275941;
+        background: #16241f;
+      }
+      .card.resuming-voice {
+        border-color: #6b5224;
+        background: #241f15;
+      }
+      .badge {
+        font-size: 10px;
+        padding: 1px 6px;
+        border-radius: 99px;
+        text-transform: uppercase;
+        font-weight: 600;
+        letter-spacing: 0.04em;
+        background: #2f3542;
+        color: var(--muted);
+      }
+      .badge.connected, .badge.ready { background: #143928; color: var(--green); }
+      .badge.resuming, .badge.handshaking { background: #3c2f14; color: var(--yellow); }
+      .badge.disconnected, .badge.closed { background: #3b1c1c; color: var(--red); }
+      .badge.speaking { background: #174931; color: #7fffbe; animation: pulse 1s infinite; }
+      @keyframes pulse { 50% { opacity: 0.55; } }
+      .mono { font-family: var(--mono); font-size: 11px; color: var(--muted); word-break: break-all; }
+      .channel {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding: 3px 6px;
+        border-radius: 4px;
+        background: #171b22;
+        gap: 6px;
+      }
+      .channel.has-bot { border-left: 3px solid var(--green); }
+      .meter-wrap { height: 10px; background: #0f1217; border-radius: 5px; overflow: hidden; border: 1px solid var(--border); }
+      .meter-fill { height: 100%; width: 0%; background: linear-gradient(90deg, var(--green), var(--yellow), var(--red)); transition: width 0.12s linear; }
+      .stats-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+      .stat { background: var(--panel-2); border: 1px solid var(--border); border-radius: 5px; padding: 5px 7px; }
+      .stat label { display: block; font-size: 10px; color: var(--muted); }
+      .stat strong { font-family: var(--mono); font-size: 12px; }
+      .logs {
+        font-family: var(--mono);
+        font-size: 11px;
+        background: #0e1015;
+        border: 1px solid var(--border);
+        border-radius: 6px;
+        height: 220px;
+        overflow-y: auto;
+        padding: 6px;
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+      }
+      .log-entry { white-space: pre-wrap; word-break: break-word; }
+      .cat-REST { color: #8ab4f8; }
+      .cat-GW { color: #c58af9; }
+      .cat-VOICE { color: #56d4dd; }
+      .cat-AUDIO { color: #3ecf8e; }
+      .cat-FAULT { color: #ff8e8e; }
+      .cat-SYSTEM { color: #f5b942; }
+      .empty { color: var(--muted); font-style: italic; }
+      .subhead { font-size: 11px; font-weight: 600; color: var(--text); }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div class="title">
+        <span id="connDot" class="dot"></span>
+        Dungeon Jam Mock Discord
+      </div>
+      <div class="urls" id="urlsBar"></div>
+      <div class="row">
+        <button class="danger" onclick="post('/reset')">Reset All</button>
+      </div>
+    </header>
+
+    <main>
+      <section>
+        <h2>
+          <span>Bot Sessions</span>
+          <label class="row" style="font-size:11px;text-transform:none;font-weight:400;">
+            <input type="checkbox" id="acceptAnyToggle" onchange="toggleAcceptAny(this.checked)" />
+            Accept any token
+          </label>
+        </h2>
+        <p class="hint">Clean app restarts clear immediately. Dropped sessions expire after 60s if they don't reconnect.</p>
+        <div id="sessionsList"></div>
+      </section>
+
+      <section>
+        <h2>
+          <span>Audio Monitor &amp; Stream Degradation</span>
+          <button onclick="post('/audio/reset')">Reset Stats</button>
+        </h2>
+        <p class="hint">Measures decrypted audio arriving over UDP from Dungeon Jam and lets you degrade or cut the live stream.</p>
+        <div class="row" style="justify-content:space-between;">
+          <span>Stream state:</span>
+          <span id="speakingBadge" class="badge">Idle</span>
+        </div>
+        <div class="meter-wrap"><div id="rmsBar" class="meter-fill"></div></div>
+        <div class="stats-grid" id="audioStats"></div>
+        <div class="card">
+          <div class="row" style="justify-content:space-between;">
+            <span class="subhead">Live Stream Faults</span>
+            <label class="row" style="font-size:11px;">
+              <input type="checkbox" id="dropDiscovery" onchange="updateUdpFault()" />
+              Block UDP handshake
+            </label>
+          </div>
+          <div class="row">
+            <button onclick="setPacketLoss(0)">Normal (0%)</button>
+            <button class="warn" onclick="setPacketLoss(25)">25% Loss</button>
+            <button class="warn" onclick="setPacketLoss(50)">50% Loss</button>
+            <button class="danger" onclick="setPacketLoss(100)">Blackhole Audio (100%)</button>
+          </div>
+          <div class="row">
+            <label>Drop % <input id="dropPct" type="number" min="0" max="100" value="0" style="width:60px;" onchange="updateUdpFault()" /></label>
+            <label>Handshake latency ms <input id="udpLatency" type="number" min="0" max="5000" value="0" style="width:70px;" onchange="updateUdpFault()" /></label>
+          </div>
+        </div>
+      </section>
+
+      <section>
+        <h2>
+          <span>Guilds &amp; Active Voice Streams</span>
+        </h2>
+        <p class="hint">When a bot joins a voice room, use the live controls below to simulate drops, errors, kicks, or region moves.</p>
+        <div id="activeVoiceList"></div>
+        <div id="guildsList"></div>
+      </section>
+
+      <section>
+        <h2>
+          <span>Discord API Errors (REST)</span>
+          <button onclick="del('/faults/rest')">Clear Rules</button>
+        </h2>
+        <p class="hint">Makes the next Discord HTTP API request (login, loading servers or channels) fail. Does not interrupt an already-streaming voice channel.</p>
+        <div class="row">
+          <button class="warn" onclick="addRestFault({status:401,times:1})">Auth Error (401)</button>
+          <button class="warn" onclick="addRestFault({status:403,times:1})">Forbidden (403)</button>
+          <button class="warn" onclick="addRestFault({status:429,retryAfterMs:2000,times:1})">Rate Limit (429)</button>
+          <button class="danger" onclick="addRestFault({status:500,times:1})">Server Error (500)</button>
+          <button class="warn" onclick="addRestFault({status:200,latencyMs:1500,times:1})">Slow (+1.5s)</button>
+          <button class="danger" onclick="addRestFault({status:0,dropSocket:true,times:1})">Cut Socket</button>
+        </div>
+        <div id="restFaultsList"></div>
+      </section>
+
+      <section class="wide">
+        <h2>
+          <span>Event Log</span>
+          <div class="row" id="logFilters">
+            <button data-cat="ALL" class="active" onclick="setFilter('ALL')">ALL</button>
+            <button data-cat="REST" onclick="setFilter('REST')">REST</button>
+            <button data-cat="GW" onclick="setFilter('GW')">GW</button>
+            <button data-cat="VOICE" onclick="setFilter('VOICE')">VOICE</button>
+            <button data-cat="AUDIO" onclick="setFilter('AUDIO')">AUDIO</button>
+            <button data-cat="FAULT" onclick="setFilter('FAULT')">FAULT</button>
+            <button data-cat="SYSTEM" onclick="setFilter('SYSTEM')">SYSTEM</button>
+            <button onclick="clearLogs()">Clear</button>
+          </div>
+        </h2>
+        <div id="logs" class="logs"></div>
+      </section>
+    </main>
+
+    <script>
+      let state = null;
+      let logs = [];
+      let activeFilter = 'ALL';
+
+      function esc(v) {
+        return String(v ?? '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;');
+      }
+
+      async function post(path, body = {}) {
+        await fetch('/__control' + path, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body),
+        });
+      }
+
+      async function del(path) {
+        await fetch('/__control' + path, { method: 'DELETE' });
+      }
+
+      function copyText(text) {
+        navigator.clipboard?.writeText(text).catch(() => {});
+      }
+
+      function formatExpiry(iso) {
+        if (!iso) return '';
+        const secs = Math.max(0, Math.ceil((new Date(iso).getTime() - Date.now()) / 1000));
+        return `expires in ${secs}s`;
+      }
+
+      function renderUrls(urls) {
+        const el = document.getElementById('urlsBar');
+        el.innerHTML =
+          `<code title="Click to copy" onclick="copyText('${esc(urls.apiUrl)}')">DISCORD_API_URL=${esc(urls.apiUrl)}</code>` +
+          `<code title="Click to copy" onclick="copyText('${esc(urls.caCertPath)}')">CA: ${esc(urls.caCertPath)}</code>`;
+      }
+
+      function findChannelLabel(guildId, channelId) {
+        const g = state?.guilds?.find((x) => x.id === guildId);
+        const c = g?.channels?.find((x) => x.id === channelId);
+        return `${g ? g.name : guildId} / ${c ? c.name : channelId || 'unknown'}`;
+      }
+
+      function renderSessions() {
+        const sEl = document.getElementById('sessionsList');
+        if (!state || !state.sessions.length) {
+          sEl.innerHTML = '<div class="empty">No active bot sessions. Connect using <code>mock-valid-token</code> or enable "Accept any token".</div>';
+          return;
+        }
+        sEl.innerHTML = state.sessions.map((s) => {
+          const isStale = s.status !== 'connected';
+          const expiryText = isStale && s.expiresAt ? ` · ${formatExpiry(s.expiresAt)}` : '';
+          return `
+            <div class="card">
+              <div class="row" style="justify-content:space-between;">
+                <strong>${esc(s.username)}</strong>
+                <div class="row">
+                  <span class="badge ${esc(s.status)}" title="${s.status === 'resuming' ? 'Waiting for bot to reconnect after an abrupt drop' : ''}">${esc(s.status)}</span>
+                  ${isStale ? `<button class="danger tiny" title="Dismiss session" onclick="del('/sessions/${esc(s.sessionId)}')">×</button>` : ''}
+                </div>
+              </div>
+              <div class="mono">session=${esc(s.sessionId.slice(0, 12))}... | token=${esc(s.tokenPreview)} | seq=${s.sequence} | hb=${s.lastHeartbeatAt ? esc(s.lastHeartbeatAt.slice(11, 19)) : 'none'}${esc(expiryText)}</div>
+              <div class="row">
+                <button class="warn" title="Abruptly closes Gateway WS so the client attempts to resume" onclick="post('/gateway/disconnect',{sessionId:'${esc(s.sessionId)}',code:1006})">Network Drop (1006)</button>
+                <button class="danger" title="Closes Gateway WS with invalid token error (no resume)" onclick="post('/gateway/disconnect',{sessionId:'${esc(s.sessionId)}',code:4004})">Invalid Auth (4004)</button>
+                <button class="danger" title="Closes Gateway WS with fatal error (no resume)" onclick="post('/gateway/disconnect',{sessionId:'${esc(s.sessionId)}',code:4014})">Fatal Close (4014)</button>
+                <button class="${s.stallHeartbeats ? 'active' : ''}" title="Stops replying to Gateway heartbeats" onclick="post('/gateway/heartbeat-stall',{sessionId:'${esc(s.sessionId)}',stalled:${!s.stallHeartbeats}})">${s.stallHeartbeats ? 'Resume Heartbeats' : 'Freeze Heartbeat'}</button>
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+
+      function renderState() {
+        if (!state) return;
+        document.getElementById('acceptAnyToggle').checked = Boolean(state.acceptAnyToken);
+        document.getElementById('dropDiscovery').checked = Boolean(state.udpFaults.dropDiscovery);
+        document.getElementById('dropPct').value = state.udpFaults.dropPacketsPercent ?? 0;
+        document.getElementById('udpLatency').value = state.udpFaults.latencyMs ?? 0;
+
+        renderSessions();
+
+        // Active Voice Streams (prominent live controls)
+        const vEl = document.getElementById('activeVoiceList');
+        if (!state.voiceConnections.length) {
+          vEl.innerHTML = '<div class="empty">No bot is currently in a voice channel.</div>';
+        } else {
+          vEl.innerHTML = state.voiceConnections.map((v) => `
+            <div class="card ${v.status === 'resuming' ? 'resuming-voice' : 'live-voice'}">
+              <div class="row" style="justify-content:space-between;">
+                <span class="subhead">🔊 ${esc(findChannelLabel(v.guildId, v.channelId))}</span>
+                <span class="badge ${v.speaking ? 'speaking' : esc(v.status)}">${v.speaking ? 'SPEAKING' : esc(v.status)}</span>
+              </div>
+              <div class="mono">ssrc=${v.ssrc} | mode=${esc(v.encryptionMode || 'negotiating')} | udp=${v.udpAddress ? esc(v.udpAddress + ':' + v.udpPort) : 'pending'}</div>
+              <div class="row">
+                <button class="warn" title="Terminates Voice WS (code 1006); client tries to resume" onclick="post('/voice/disconnect',{guildId:'${esc(v.guildId)}',code:1006})">Network Drop (1006)</button>
+                <button class="warn" title="Closes Voice WS with Discord server crash code (4015); client tries to resume" onclick="post('/voice/disconnect',{guildId:'${esc(v.guildId)}',code:4015})">Server Crash (4015)</button>
+                <button class="danger" title="Closes Voice WS with invalid session (4006); fatal, requires rejoin" onclick="post('/voice/disconnect',{guildId:'${esc(v.guildId)}',code:4006})">Session Expired (4006)</button>
+                <button class="danger" title="Closes Voice WS as disconnected (4014); fatal" onclick="post('/voice/disconnect',{guildId:'${esc(v.guildId)}',code:4014})">Fatal Disconnect (4014)</button>
+                <button class="danger" title="Sends VOICE_STATE_UPDATE channel_id=null to kick the bot" onclick="post('/voice/kick',{guildId:'${esc(v.guildId)}'})">Kick from Channel</button>
+                <button class="primary" title="Sends VOICE_SERVER_UPDATE to simulate region migration" onclick="post('/voice/move',{guildId:'${esc(v.guildId)}'})">Move Voice Server</button>
+              </div>
+            </div>
+          `).join('');
+        }
+
+        // Guilds & Channels
+        const gEl = document.getElementById('guildsList');
+        gEl.innerHTML = state.guilds.map((g) => {
+          const activeVoices = state.voiceConnections.filter((v) => v.guildId === g.id);
+          const channelsHtml = g.channels.map((c) => {
+            const botsHere = activeVoices.filter((v) => v.channelId === c.id);
+            const icon = c.type === 2 ? '🔊' : c.type === 13 ? '🎙' : '#';
+            const badges = botsHere.map((v) =>
+              `<span class="badge ${v.speaking ? 'speaking' : esc(v.status)}">${v.speaking ? 'SPEAKING' : esc(v.status)}</span>`
+            ).join(' ');
+            return `
+              <div class="channel ${botsHere.length ? 'has-bot' : ''}">
+                <span>${icon} ${esc(c.name)} <span class="mono">(${esc(c.id.slice(-4))})</span> ${badges}</span>
+                <button class="danger tiny" onclick="del('/fixtures/guilds/${esc(g.id)}/channels/${esc(c.id)}')">×</button>
+              </div>
+            `;
+          }).join('');
+          return `
+            <div class="card">
+              <strong>${esc(g.name)}</strong>
+              ${channelsHtml}
+              <div class="row">
+                <input id="ch-${esc(g.id)}" placeholder="New voice channel..." style="flex:1;min-width:120px;" />
+                <button class="primary" onclick="addChannel('${esc(g.id)}')">+ Add</button>
+              </div>
+            </div>
+          `;
+        }).join('');
+
+        // REST faults
+        const fEl = document.getElementById('restFaultsList');
+        if (!state.restFaults.length) {
+          fEl.innerHTML = '<div class="empty">No queued API error rules.</div>';
+        } else {
+          fEl.innerHTML = state.restFaults.map((f) => `
+            <div class="channel">
+              <span class="mono">${esc(f.method || 'ANY')} ${esc(f.pathPattern || '/*')} → ${f.dropSocket ? 'CUT SOCKET' : f.status}${f.latencyMs ? ` +${f.latencyMs}ms` : ''}${f.remainingCalls != null ? ` (${f.remainingCalls}x)` : ' (∞)'}</span>
+              <button class="danger tiny" onclick="del('/faults/rest/${esc(f.id)}')">×</button>
+            </div>
+          `).join('');
+        }
+
+        renderAudio(state.audio);
+      }
+
+      function renderAudio(a) {
+        if (!a) return;
+        const badge = document.getElementById('speakingBadge');
+        badge.className = 'badge ' + (a.isSpeaking ? 'speaking' : '');
+        badge.textContent = a.isSpeaking ? 'Speaking' : 'Idle';
+        const pct = Math.min(100, Math.round(a.lastRms * 250));
+        document.getElementById('rmsBar').style.width = pct + '%';
+        document.getElementById('audioStats').innerHTML = `
+          <div class="stat"><label>Packets/s</label><strong>${a.packetsPerSec}</strong></div>
+          <div class="stat"><label>Bytes/s</label><strong>${a.bytesPerSec}</strong></div>
+          <div class="stat"><label>Total pkts</label><strong>${a.packetsReceived}</strong></div>
+          <div class="stat"><label>RMS / Peak</label><strong>${a.lastRms.toFixed(3)} / ${a.peakRms.toFixed(3)}</strong></div>
+          <div class="stat"><label>Seq gaps</label><strong>${a.sequenceGaps}</strong></div>
+          <div class="stat"><label>Dropped / Err</label><strong>${a.droppedByFault} / ${a.decryptErrors}</strong></div>
+        `;
+      }
+
+      function renderLogs() {
+        const el = document.getElementById('logs');
+        const filtered = activeFilter === 'ALL' ? logs : logs.filter((l) => l.category === activeFilter);
+        el.innerHTML = filtered.slice(-150).map((l) =>
+          `<div class="log-entry"><span class="mono">${esc(l.timestamp.slice(11, 23))}</span> <span class="cat-${esc(l.category)}">[${esc(l.category)}]</span> ${esc(l.message)}${l.data ? ` <span class="mono">${esc(JSON.stringify(l.data))}</span>` : ''}</div>`
+        ).join('');
+        el.scrollTop = el.scrollHeight;
+      }
+
+      function setFilter(cat) {
+        activeFilter = cat;
+        document.querySelectorAll('#logFilters button[data-cat]').forEach((b) => {
+          b.classList.toggle('active', b.dataset.cat === cat);
+        });
+        renderLogs();
+      }
+
+      function clearLogs() {
+        logs = [];
+        renderLogs();
+      }
+
+      function toggleAcceptAny(val) {
+        post('/fixtures/accept-any-token', { acceptAnyToken: val });
+      }
+
+      function addRestFault(rule) {
+        post('/faults/rest', rule);
+      }
+
+      function setPacketLoss(pct) {
+        document.getElementById('dropPct').value = pct;
+        updateUdpFault();
+      }
+
+      function updateUdpFault() {
+        post('/voice/udp-fault', {
+          dropDiscovery: document.getElementById('dropDiscovery').checked,
+          dropPacketsPercent: Number(document.getElementById('dropPct').value) || 0,
+          latencyMs: Number(document.getElementById('udpLatency').value) || 0,
+        });
+      }
+
+      function addChannel(guildId) {
+        const input = document.getElementById('ch-' + guildId);
+        const name = input.value.trim();
+        if (!name) return;
+        post('/fixtures/guilds/' + guildId + '/channels', { name, type: 2 });
+        input.value = '';
+      }
+
+      // Tick countdown labels for stale sessions
+      setInterval(() => {
+        if (state?.sessions?.some((s) => s.status !== 'connected' && s.expiresAt)) {
+          renderSessions();
+        }
+      }, 1000);
+
+      const es = new EventSource('/__control/events');
+      const dot = document.getElementById('connDot');
+      es.onopen = () => dot.classList.add('ok');
+      es.onerror = () => dot.classList.remove('ok');
+      es.addEventListener('init', (ev) => {
+        const payload = JSON.parse(ev.data);
+        renderUrls(payload.urls);
+        state = payload.state;
+        logs = payload.logs || [];
+        renderState();
+        renderLogs();
+      });
+      es.addEventListener('state', (ev) => {
+        state = JSON.parse(ev.data);
+        renderState();
+      });
+      es.addEventListener('audio', (ev) => {
+        renderAudio(JSON.parse(ev.data));
+      });
+      es.addEventListener('log', (ev) => {
+        logs.push(JSON.parse(ev.data));
+        if (logs.length > 300) logs.shift();
+        renderLogs();
+      });
+    </script>
+  </body>
+</html>
